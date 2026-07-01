@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Binance Futures Testnet Bot</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0e1a;--card:#111827;--border:#1f2d45;--accent:#00d7ff;--green:#00ff87;--red:#ff4d6d;--yellow:#ffd166;--text:#e2e8f0;--muted:#64748b}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;min-height:100vh}
+header{background:linear-gradient(135deg,#0a0e1a,#112240);border-bottom:1px solid var(--border);padding:16px 32px;display:flex;align-items:center;gap:16px}
+header h1{font-size:1.3rem;font-weight:700;color:var(--accent)}
+header span{color:var(--muted);font-size:.85rem}
+.status-dot{width:9px;height:9px;border-radius:50%;background:var(--muted);margin-left:auto;transition:.3s}
+.status-dot.online{background:var(--green);box-shadow:0 0 8px var(--green)}
+.status-dot.offline{background:var(--red)}
+.layout{display:grid;grid-template-columns:340px 1fr;gap:20px;padding:24px 32px;max-width:1400px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px}
+.card h2{font-size:.95rem;font-weight:600;color:var(--accent);margin-bottom:18px;text-transform:uppercase;letter-spacing:.08em}
+.tabs{display:flex;gap:4px;margin-bottom:20px;background:#0a0e1a;border-radius:8px;padding:4px}
+.tab{flex:1;padding:8px;border:none;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;font-size:.82rem;font-weight:600;transition:.2s}
+.tab.active{background:var(--accent);color:#000}
+.form-group{margin-bottom:14px}
+label{display:block;font-size:.78rem;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em}
+input,select{width:100%;background:#0a0e1a;border:1px solid var(--border);border-radius:7px;padding:9px 12px;color:var(--text);font-size:.9rem;outline:none;transition:.2s}
+input:focus,select:focus{border-color:var(--accent)}
+input.err{border-color:var(--red)}
+.err-msg{font-size:.75rem;color:var(--red);margin-top:3px;display:none}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:9px;border:1px solid var(--border);border-radius:7px;background:transparent;color:var(--muted);cursor:pointer;font-weight:600;font-size:.85rem;transition:.2s}
+.seg button.active{border-color:var(--accent);color:var(--accent);background:#00d7ff1a}
+.btn{width:100%;padding:12px;border:none;border-radius:8px;font-size:.95rem;font-weight:700;cursor:pointer;transition:.2s;margin-top:6px}
+.btn-primary{background:linear-gradient(135deg,#00d7ff,#0099cc);color:#000}
+.btn-primary:hover{opacity:.9;transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.4;transform:none;cursor:not-allowed}
+.btn-danger{background:linear-gradient(135deg,var(--red),#cc0033);color:#fff}
+.right-col{display:flex;flex-direction:column;gap:20px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.metric{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px}
+.metric .label{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.metric .val{font-size:1.4rem;font-weight:700;margin-top:4px;color:var(--text)}
+.metric .val.green{color:var(--green)}
+.metric .val.red{color:var(--red)}
+.response-box{background:#0a0e1a;border:1px solid var(--border);border-radius:8px;padding:16px;font-family:monospace;font-size:.8rem;line-height:1.7;max-height:220px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;color:var(--text)}
+.response-box.success{border-color:var(--green)}
+.response-box.error{border-color:var(--red)}
+.log-box{background:#060a14;border:1px solid var(--border);border-radius:8px;padding:14px;font-family:monospace;font-size:.73rem;line-height:1.65;max-height:260px;overflow-y:auto;color:#8892a4}
+.log-box .l-info{color:#64748b}
+.log-box .l-error{color:var(--red)}
+.log-box .l-warning{color:var(--yellow)}
+.orders-table{width:100%;border-collapse:collapse;font-size:.82rem}
+.orders-table th{text-align:left;padding:8px 12px;color:var(--muted);border-bottom:1px solid var(--border);font-weight:600;font-size:.72rem;text-transform:uppercase}
+.orders-table td{padding:8px 12px;border-bottom:1px solid #1a2438}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:.72rem;font-weight:600}
+.badge.FILLED{background:#00ff871a;color:var(--green)}
+.badge.NEW{background:#00d7ff1a;color:var(--accent)}
+.badge.CANCELED{background:#ff4d6d1a;color:var(--red)}
+.hidden{display:none}
+.loader{display:inline-block;width:14px;height:14px;border:2px solid #fff3;border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.price-ticker{font-size:2rem;font-weight:800;color:var(--green);text-align:center;padding:8px 0}
+.toast{position:fixed;bottom:24px;right:24px;padding:12px 20px;border-radius:10px;font-size:.85rem;font-weight:600;z-index:999;opacity:0;transform:translateY(10px);transition:.3s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.ok{background:#00ff871a;border:1px solid var(--green);color:var(--green)}
+.toast.err{background:#ff4d6d1a;border:1px solid var(--red);color:var(--red)}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+</head>
+<body>
+<header>
+  <div>
+    <h1>&#9889; Binance Futures Testnet Bot</h1>
+    <span>USDT-M Perpetuals &nbsp;&bull;&nbsp; Testnet</span>
+  </div>
+  <div style="margin-left:auto;display:flex;align-items:center;gap:10px">
+    <span id="ping-label" style="font-size:.8rem;color:var(--muted)">Checking...</span>
+    <div class="status-dot" id="status-dot"></div>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- LEFT: ORDER FORM -->
+  <div>
+    <div class="card">
+      <h2>Place Order</h2>
+      <!-- Order type tabs -->
+      <div class="tabs">
+        <button class="tab active" onclick="setTab('MARKET')">Market</button>
+        <button class="tab" onclick="setTab('LIMIT')">Limit</button>
+        <button class="tab" onclick="setTab('STOP_MARKET')">Stop</button>
+        <button class="tab" onclick="setTab('TWAP')">TWAP</button>
+      </div>
+      <input type="hidden" id="order-type" value="MARKET"/>
+
+      <div class="form-group">
+        <label>Symbol</label>
+        <input id="symbol" value="BTCUSDT" placeholder="e.g. BTCUSDT" oninput="fetchPrice()"/>
+        <div class="err-msg" id="err-symbol">Invalid symbol</div>
+      </div>
+
+      <!-- Live price -->
+      <div class="price-ticker" id="live-price">--</div>
+
+      <div class="form-group">
+        <label>Side</label>
+        <div class="seg">
+          <button class="active" id="btn-buy" onclick="setSide('BUY')">&#9650; BUY</button>
+          <button id="btn-sell" onclick="setSide('SELL')">&#9660; SELL</button>
+        </div>
+      </div>
+      <input type="hidden" id="side" value="BUY"/>
+
+      <div class="form-group">
+        <label>Quantity</label>
+        <input id="quantity" type="number" step="0.001" min="0.001" placeholder="0.001"/>
+        <div class="err-msg" id="err-qty">Must be > 0</div>
+      </div>
+
+      <div class="form-group hidden" id="row-price">
+        <label>Price</label>
+        <input id="price" type="number" step="0.01" placeholder="Limit price"/>
+      </div>
+
+      <div class="form-group hidden" id="row-stop">
+        <label>Stop Trigger Price</label>
+        <input id="stop-price" type="number" step="0.01" placeholder="Stop price"/>
+      </div>
+
+      <!-- TWAP extras -->
+      <div id="twap-fields" class="hidden">
+        <div class="form-group">
+          <label>Number of Slices</label>
+          <input id="twap-slices" type="number" value="5" min="2"/>
+        </div>
+        <div class="form-group">
+          <label>Interval (seconds)</label>
+          <input id="twap-interval" type="number" value="60" min="1"/>
+        </div>
+        <div class="form-group">
+          <label>Limit Price per Slice (optional)</label>
+          <input id="twap-price" type="number" step="0.01" placeholder="Leave blank for MARKET slices"/>
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input type="checkbox" id="twap-dryrun" checked style="width:auto"/>
+            Dry-run (simulate only)
+          </label>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="submit-btn" onclick="submitOrder()">
+        Place Order
+      </button>
+    </div>
+
+    <!-- Response -->
+    <div class="card" style="margin-top:16px">
+      <h2>Response</h2>
+      <div class="response-box" id="response-box">Awaiting order...</div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right-col">
+    <!-- Metrics -->
+    <div class="metrics" id="metrics">
+      <div class="metric"><div class="label">Wallet Balance</div><div class="val" id="m-wallet">--</div></div>
+      <div class="metric"><div class="label">Available</div><div class="val green" id="m-avail">--</div></div>
+      <div class="metric"><div class="label">Margin Balance</div><div class="val" id="m-margin">--</div></div>
+      <div class="metric"><div class="label">Unrealised PnL</div><div class="val" id="m-pnl">--</div></div>
+    </div>
+
+    <!-- Open Orders -->
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+        <h2 style="margin:0">Open Orders</h2>
+        <button class="btn btn-primary" style="width:auto;padding:6px 14px;font-size:.8rem;margin:0" onclick="loadOpenOrders()">Refresh</button>
+      </div>
+      <div id="orders-wrap">
+        <table class="orders-table">
+          <thead><tr><th>ID</th><th>Symbol</th><th>Side</th><th>Type</th><th>Qty</th><th>Price</th><th>Status</th></tr></thead>
+          <tbody id="orders-body"><tr><td colspan="7" style="color:var(--muted);text-align:center;padding:20px">No data yet</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Logs -->
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+        <h2 style="margin:0">Live Logs</h2>
+        <button class="btn btn-primary" style="width:auto;padding:6px 14px;font-size:.8rem;margin:0" onclick="loadLogs()">Refresh</button>
+      </div>
+      <div class="log-box" id="log-box">Loading...</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let currentTab = 'MARKET';
+let priceTimer = null;
+
+function setTab(t) {
+  currentTab = t;
+  document.getElementById('order-type').value = t;
+  document.querySelectorAll('.tab').forEach((el,i) => {
+    el.classList.toggle('active', ['MARKET','LIMIT','STOP_MARKET','TWAP'][i] === t);
+  });
+  document.getElementById('row-price').classList.toggle('hidden', !['LIMIT'].includes(t));
+  document.getElementById('row-stop').classList.toggle('hidden', t !== 'STOP_MARKET');
+  document.getElementById('twap-fields').classList.toggle('hidden', t !== 'TWAP');
+  document.getElementById('submit-btn').textContent = t === 'TWAP' ? 'Run TWAP' : 'Place Order';
+}
+
+function setSide(s) {
+  document.getElementById('side').value = s;
+  document.getElementById('btn-buy').classList.toggle('active', s === 'BUY');
+  document.getElementById('btn-sell').classList.toggle('active', s === 'SELL');
+}
+
+function fetchPrice() {
+  clearTimeout(priceTimer);
+  priceTimer = setTimeout(async () => {
+    const sym = document.getElementById('symbol').value.trim().toUpperCase();
+    if (!sym) return;
+    try {
+      const r = await fetch('/api/price/' + sym);
+      const d = await r.json();
+      document.getElementById('live-price').textContent = d.price ? parseFloat(d.price).toLocaleString() + ' USDT' : '--';
+    } catch { document.getElementById('live-price').textContent = '--'; }
+  }, 500);
+}
+
+function showToast(msg, ok) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + (ok ? 'ok' : 'err');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+async function submitOrder() {
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="loader"></span>Sending...';
+  const rb = document.getElementById('response-box');
+  rb.className = 'response-box';
+
+  try {
+    let url = '/api/place-order', body = {};
+    const sym = document.getElementById('symbol').value.trim().toUpperCase();
+    const side = document.getElementById('side').value;
+    const qty = document.getElementById('quantity').value;
+
+    if (currentTab === 'TWAP') {
+      url = '/api/twap';
+      body = {
+        symbol: sym, side, quantity: qty,
+        num_slices: parseInt(document.getElementById('twap-slices').value),
+        interval_seconds: parseFloat(document.getElementById('twap-interval').value),
+        price: document.getElementById('twap-price').value || null,
+        dry_run: document.getElementById('twap-dryrun').checked,
+      };
+    } else {
+      body = {
+        symbol: sym, side, order_type: currentTab,
+        quantity: qty,
+        price: document.getElementById('price').value || null,
+        stop_price: document.getElementById('stop-price').value || null,
+      };
+    }
+
+    const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const d = await r.json();
+
+    if (d.success) {
+      rb.className = 'response-box success';
+      rb.textContent = JSON.stringify(d.order || d.results, null, 2);
+      showToast('Order placed successfully!', true);
+      loadOpenOrders(); loadLogs(); loadAccount();
+    } else {
+      rb.className = 'response-box error';
+      rb.textContent = 'ERROR: ' + (d.error || 'Unknown error');
+      showToast(d.error || 'Error', false);
+    }
+  } catch(e) {
+    rb.className = 'response-box error';
+    rb.textContent = 'Network error: ' + e.message;
+    showToast('Network error', false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = currentTab === 'TWAP' ? 'Run TWAP' : 'Place Order';
+  }
+}
+
+async function loadAccount() {
+  try {
+    const d = await (await fetch('/api/account')).json();
+    if (d.error) return;
+    document.getElementById('m-wallet').textContent = parseFloat(d.totalWalletBalance||0).toFixed(2) + ' USDT';
+    document.getElementById('m-avail').textContent  = parseFloat(d.availableBalance||0).toFixed(2) + ' USDT';
+    document.getElementById('m-margin').textContent = parseFloat(d.totalMarginBalance||0).toFixed(2) + ' USDT';
+    const pnl = parseFloat(d.totalUnrealizedProfit||0);
+    const pel = document.getElementById('m-pnl');
+    pel.textContent = pnl.toFixed(4) + ' USDT';
+    pel.className = 'val ' + (pnl >= 0 ? 'green' : 'red');
+  } catch {}
+}
+
+async function loadOpenOrders() {
+  try {
+    const d = await (await fetch('/api/open-orders')).json();
+    const tb = document.getElementById('orders-body');
+    if (!d.orders || !d.orders.length) {
+      tb.innerHTML = '<tr><td colspan="7" style="color:var(--muted);text-align:center;padding:20px">No open orders</td></tr>';
+      return;
+    }
+    tb.innerHTML = d.orders.map(o => `
+      <tr>
+        <td style="color:var(--muted);font-size:.75rem">${o.orderId}</td>
+        <td style="font-weight:600">${o.symbol}</td>
+        <td style="color:${o.side==='BUY'?'var(--green)':'var(--red)'};font-weight:700">${o.side}</td>
+        <td>${o.type}</td>
+        <td>${o.origQty}</td>
+        <td>${parseFloat(o.price||0)||'MARKET'}</td>
+        <td><span class="badge ${o.status}">${o.status}</span></td>
+      </tr>`).join('');
+  } catch {}
+}
+
+async function loadLogs() {
+  try {
+    const d = await (await fetch('/api/logs')).json();
+    const lb = document.getElementById('log-box');
+    if (!d.lines) return;
+    lb.innerHTML = d.lines.map(l => {
+      let cls = 'l-info';
+      if (l.includes('ERROR')) cls = 'l-error';
+      else if (l.includes('WARNING')) cls = 'l-warning';
+      else if (l.includes('INFO')) cls = 'l-info';
+      return `<div class="${cls}">${l.replace(/</g,'&lt;')}</div>`;
+    }).join('');
+    lb.scrollTop = lb.scrollHeight;
+  } catch {}
+}
+
+async function checkPing() {
+  try {
+    const d = await (await fetch('/api/ping')).json();
+    const dot = document.getElementById('status-dot');
+    const lbl = document.getElementById('ping-label');
+    dot.className = 'status-dot ' + (d.ok ? 'online' : 'offline');
+    lbl.textContent = d.ok ? 'Testnet Online' : 'Testnet Offline';
+  } catch {
+    document.getElementById('status-dot').className = 'status-dot offline';
+  }
+}
+
+// Init
+fetchPrice();
+loadAccount();
+loadOpenOrders();
+loadLogs();
+checkPing();
+setInterval(fetchPrice, 10000);
+setInterval(loadLogs, 15000);
+setInterval(checkPing, 30000);
+</script>
+</body>
+</html>
